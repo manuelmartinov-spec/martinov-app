@@ -40,9 +40,9 @@ Claude ne može direktno u bazu. Zato: Claude zaključa paket javnim ključem i 
   Stanje 29.10.2026: u bazi su svi izvodi 2026 (RSD 1–105, EUR 1–4, GBP 1–2) i 2025/141; ostali 2025 PDF-ovi još nisu.
 - `docs/<id>` dokumenti iz Faktura (ponuda, predračun, avans, račun) – Troškovi → Provera ih upoređuje sa uplatama.
   Stavke `items:[{d,q,u,p,disc,opt,pc,pin}]`: `p` je UVEK u valuti dokumenta (to čitaju obračun, PDF, Troškovi, Poslovi);
-  `pc`/`pin` = cena upisana u drugoj valuti (dugme € / din) – `p` se iz njih preračunava po `kurs`.
+  `pc`/`pin` = cena upisana u drugoj valuti (dugme € / din) – `p` se iz njih preračunava po `kurs`. `opt` boje: drvo, boja, mdf, mobr, metal, keramika, kobr, staklo, rucke, note.
   Avansni račun (`type:'avans'`, od 1.8.5): `avansAmount` = uplaćeno; stavke MOGU imati cenu – tada piše ukupna cena, raniji avansi istog
-  predračuna (`avPrev`: isti `fromId`, inače `ref`+kupac; storno se ne broji) i „Ostaje za uplatu“. Telefon kupca se prikazuje kroz `fmtTel` (064 123 4567). `opt` boje: drvo, boja, mdf, mobr, metal, keramika, kobr, staklo, rucke, note.
+  predračuna (`avPrev`: isti `fromId`, inače `ref`+kupac; storno se ne broji) i „Ostaje za uplatu“. Telefon kupca se prikazuje kroz `fmtTel` (064 123 4567).
 - `settings/kalkulator` cene građe (`gradja:[{id,naziv,vrsta,deb,duz:"kratka|duga|",cena}]`) i parametri Kalkulatora (rad €/h, otpad %, marža %, +mm na dužinu, duga od mm…);
   `kalk/<id>` sačuvani proračuni, `kalk_sabloni/<id>` Manuelovi šabloni.
 - `upotreba/<GGGG-Www>_<uređaj>` brojač korišćenja: `{week, dev, name, from, counts:{"Strana › kontrola":broj}}` (samo brojevi, bez sadržaja).
