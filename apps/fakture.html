@@ -500,7 +500,9 @@ function calc(d){
   const total = r2(base+vat);
   const o={rate,lines,noDisc,sub,lineDisc,xd,ship,base,vat,total};
   if(d.type==='ponuda'||d.type==='predracun'){o.avans=r2(total*nz(d.avansPct)/100);o.rest=r2(total-o.avans);o.pay=o.avans||total}
-  if(d.type==='avans'){const A=r2(nz(d.avansAmount));o.aGross=A;o.aBase=r2(A/(1+rate/100));o.aVat=r2(A-o.aBase);o.pay=A}
+  if(d.type==='avans'){const A=r2(nz(d.avansAmount));o.aGross=A;o.aBase=r2(A/(1+rate/100));o.aVat=r2(A-o.aBase);o.pay=A;
+    /* ukupna cena posla (iz stavki sa cenom), raniji avansi za isti predračun i koliko ostaje */
+    o.prev=avPrev(d);o.prevG=r2(o.prev.reduce((a,x)=>a+x.gross,0));o.aRest=total>0?r2(total-o.prevG-A):null}
   if(d.type==='racun'){
     const av=(d.links||[]).map(id=>DOCS.find(x=>x.id===id)).filter(Boolean).map(a=>{const c=calc(a);return {num:a.num,date:a.avansDate||a.date,gross:c.aGross,base:c.aBase,vat:c.aVat}});
     o.av=av;o.avGross=r2(av.reduce((a,x)=>a+x.gross,0));o.avBase=r2(av.reduce((a,x)=>a+x.base,0));o.avVat=r2(av.reduce((a,x)=>a+x.vat,0));
@@ -508,6 +510,32 @@ function calc(d){
   }
   if(o.pay===undefined)o.pay=total;
   return o;
+}
+/* raniji avansni računi za isti posao (isti predračun), izdati pre ovog */
+function avPrev(d){
+  if(!d.fromId&&!d.ref)return [];
+  const key=a=>(a.avansDate||a.date||'')+'|'+String(a.seq||0).padStart(6,'0');
+  return DOCS.filter(a=>a.type==='avans'&&a.status!=='storno'&&(!d.id||a.id!==d.id)&&((d.fromId&&a.fromId===d.fromId)||(!d.fromId&&d.ref&&a.ref===d.ref&&a.client?.name===d.client?.name))&&key(a)<key(d))
+    .sort((a,b)=>key(a).localeCompare(key(b))).map(a=>({num:a.num,date:a.avansDate||a.date,gross:r2(nz(a.avansAmount))}));
+}
+/* telefon u lepom obliku, bez obzira kako je upisan: 0641234567 → 064 123 4567, +381641234567 → +381 64 123 4567 */
+function telGrp(r){const n=r.length;return n<=4?r:n===5?r.slice(0,2)+' '+r.slice(2):n<=7?r.slice(0,3)+' '+r.slice(3):n===8?r.slice(0,4)+' '+r.slice(4):r.slice(0,3)+' '+telGrp(r.slice(3))}
+function fmtTel1(raw){
+  const s=String(raw??'').trim().replace(/\(0\)/g,'');const m=s.match(/^([+\d\s\-\/.()]*\d)(.*)$/);if(!m)return s;
+  const num=m[1],rest=m[2].trim();let intl=/^\s*(\+|00)/.test(num),d=num.replace(/\D/g,''),out='';
+  if(!intl&&/^381[1-9]/.test(d)&&d.length>=10&&d.length<=13)intl=true;
+  if(intl){if(num.trim().startsWith('00'))d=d.slice(2);
+    if(d.startsWith('381')){let n=d.slice(3);if(n[0]==='0')n=n.slice(1);if(n.length>=7&&n.length<=10)out='+381 '+n.slice(0,2)+' '+telGrp(n.slice(2))}
+    else{const cc=/^[17]/.test(d)?1:/^(2[07]|3[0-469]|4[013-9]|5[1-8]|6[0-6]|8[1246]|9[0-58])/.test(d)?2:3;if(d.length-cc>=6&&d.length-cc<=12)out='+'+d.slice(0,cc)+' '+telGrp(d.slice(cc))}}
+  else if(d[0]==='0'&&d.length>=8&&d.length<=11){const a=/^0(230|280|290|390)/.test(d)?4:3;out=d.slice(0,a)+' '+telGrp(d.slice(a))}
+  else if(d.length>=6&&d.length<=8&&d[0]!=='0')out=telGrp(d);
+  if(!out)return s.replace(/\s+/g,' ');
+  return out+(rest?' '+rest:'');
+}
+function fmtTel(s){
+  s=String(s??'').trim();if(!s)return '';
+  return s.split(/\s*[,;]\s*|\s+(?:i|ili)\s+/).map(p=>{const sl=p.split('/');
+    return sl.length===2&&sl.every(x=>x.replace(/\D/g,'').length>=8)?sl.map(fmtTel1).join(', '):fmtTel1(p)}).filter(Boolean).join(', ');
 }
 
 /* ---------- numeracija ---------- */
@@ -540,8 +568,9 @@ function renderDoc(d){
   const priv=d.issuer==='privatno',VO=vatOn(d),kes=d.payMethod==='kes';
   const T=TYPES[d.type],c=calc(d),cur_=d.currency,s=priv?{...S.priv,...((S.privAcc||[])[+d.privIdx||0]||{}),web:''}:S.seller,cl=d.client||{};
   const money=T.money;
-  const clientBox=`<div class="box"><div class="k">Kupac</div><b>${esc(cl.name)||'—'}</b>${cl.contact?`<br>Kontakt osoba: ${esc(cl.contact)}`:''}<br>${esc([cl.address,cl.city].filter(x=>x&&String(x).trim()).join(', '))}
-   ${cl.kind==='pra'?`<br>PIB: ${esc(cl.pib)||'—'}${cl.mb?' · MB: '+esc(cl.mb):''}`:''}${cl.phone?'<br>Tel: '+esc(cl.phone):''}${cl.email?'<br>'+esc(cl.email):''}</div>`;
+  const has=v=>v!=null&&String(v).trim()!=='',adr=[cl.address,cl.city].filter(has).join(', ');
+  const ids=(has(cl.pib)||cl.kind==='pra')?`<br>PIB: ${esc(String(cl.pib??'').trim())||'—'}${has(cl.mb)?' · MB: '+esc(String(cl.mb).trim()):''}`:(has(cl.mb)?`<br>MB: ${esc(String(cl.mb).trim())}`:'');
+  const clientBox=`<div class="box"><div class="k">Kupac</div><b>${esc(cl.name)||'—'}</b>${has(cl.contact)?`<br>Kontakt osoba: ${esc(cl.contact)}`:''}${adr?'<br>'+esc(adr):''}${ids}${has(cl.phone)?'<br>Tel: '+esc(fmtTel(cl.phone)):''}${has(cl.email)?'<br>E-mail: '+esc(String(cl.email).trim()):''}</div>`;
   let meta=`<span>Datum dokumenta</span><b>${dsr(d.date)}</b><span>Mesto izdavanja</span><b>${esc(d.place)}</b>`;
   if(d.type==='racun'||d.type==='otpremnica')meta+=`<span>Datum prometa</span><b>${dsr(d.deliveryDate)}</b>`;
   if((d.type==='predracun'||d.type==='racun')&&d.dueDate)meta+=`<span>Rok plaćanja</span><b>${dsr(d.dueDate)}</b>`;
@@ -553,9 +582,11 @@ function renderDoc(d){
   meta+=`<span>Valuta</span><b>${cur_}</b>`;
   const metaBox=`<div class="box"><div class="k">Podaci</div><div class="meta">${meta}</div></div>`;
   let rows='';
-  if(money&&d.type!=='avans'){
-    rows=`<thead><tr><th style="width:26px">Rb.</th><th>Opis</th><th class="r">Kol.</th><th>J.m.</th><th class="r">Cena</th><th class="r">Pop.</th><th class="r">Iznos</th></tr></thead><tbody>`+
-      c.lines.filter(l=>l.d||l.p).map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.d).replace(/\n/g,'<br>')}${optLine(l)}</td><td class="r">${String(l.q).replace('.',',')}</td><td>${esc(l.u)}</td><td class="r">${fmt(l.p)}</td><td class="r">${l.ds?String(l.ds).replace('.',',')+'%':''}</td><td class="r">${fmt(l.net)}</td></tr>`).join('')+'</tbody>';
+  const avP=d.type==='avans'&&c.lines.some(l=>l.p);/* avans sa cenama stavki → vidi se ukupna cena */
+  if(money&&(d.type!=='avans'||avP)){
+    const P=(l,v)=>avP&&!l.p?'':v;
+    rows=`<thead><tr><th style="width:26px">Rb.</th><th>${avP?'Predmet avansa':'Opis'}</th><th class="r">Kol.</th><th>J.m.</th><th class="r">Cena</th><th class="r">Pop.</th><th class="r">Iznos</th></tr></thead><tbody>`+
+      c.lines.filter(l=>l.d||l.p).map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.d).replace(/\n/g,'<br>')}${optLine(l)}</td><td class="r">${String(l.q).replace('.',',')}</td><td>${esc(l.u)}</td><td class="r">${P(l,fmt(l.p))}</td><td class="r">${l.ds?String(l.ds).replace('.',',')+'%':''}</td><td class="r">${P(l,fmt(l.net))}</td></tr>`).join('')+'</tbody>';
   }else{
     rows=`<thead><tr><th style="width:26px">Rb.</th><th>${d.type==='avans'?'Predmet avansa':'Opis'}</th><th class="r">Kol.</th><th>J.m.</th></tr></thead><tbody>`+
       c.lines.filter(l=>l.d).map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.d).replace(/\n/g,'<br>')}${optLine(l)}</td><td class="r">${String(l.q).replace('.',',')}</td><td>${esc(l.u)}</td></tr>`).join('')+'</tbody>';
@@ -563,7 +594,15 @@ function renderDoc(d){
   const R=(a,b,cls='')=>`<tr class="${cls}"><td>${a}</td><td class="r">${b}</td></tr>`;
   let tot='';
   if(d.type==='avans'){
-    tot=R('Primljeni avans – osnovica',fmt(c.aBase,cur_))+(VO?R(`PDV ${c.rate}%`,fmt(c.aVat,cur_)):'')+R('Primljeni avans ukupno',fmt(c.aGross,cur_),'g');
+    if(c.total>0){
+      if(c.xd)tot+=R(`Dodatni popust ${String(nz(d.extraDisc)).replace('.',',')}%`,fmt(c.xd,cur_));
+      if(c.ship)tot+=R('Dostava',fmt(c.ship,cur_));
+      if(VO)tot+=R('Ukupna cena bez PDV-a',fmt(c.base,cur_));
+      tot+=R(VO?'UKUPNA CENA SA PDV-om':'UKUPNA CENA',fmt(c.total,cur_),'s');
+      c.prev.forEach(a=>{tot+=R(`Ranije uplaćen avans br. ${esc(a.num)} (${dsr(a.date)})`,'−'+fmt(a.gross,cur_))});
+    }
+    tot+=R('Primljeni avans – osnovica',fmt(c.aBase,cur_))+(VO?R(`PDV ${c.rate}%`,fmt(c.aVat,cur_)):'')+R(c.total>0?'AVANS (uplaćeno)':'Primljeni avans ukupno',fmt(c.aGross,cur_),'g');
+    if(c.aRest!=null)tot+=R('OSTAJE ZA UPLATU',fmt(c.aRest,cur_),'a');
   }else if(money){
     if(c.lineDisc)tot+=R('Iznos bez popusta',fmt(c.noDisc,cur_))+R('Popust na stavke',fmt(c.lineDisc,cur_));
     if(c.xd)tot+=R(`Dodatni popust ${String(nz(d.extraDisc)).replace('.',',')}%`,fmt(c.xd,cur_));
@@ -641,10 +680,10 @@ function openDoc(d){
   const t=cur.type;
   const show=(id,on)=>{$(id).hidden=!on};
   show('#w-dd',t==='racun'||t==='otpremnica');show('#w-due',t==='predracun'||t==='racun');
-  show('#c-money',T.money);show('#w-xd',t!=='avans');show('#w-ship',t!=='avans');show('#w-ap',t==='predracun'||t==='ponuda');
+  show('#c-money',T.money);show('#w-xd',true);show('#w-ship',true);show('#w-ap',t==='predracun'||t==='ponuda');
   show('#w-aa',t==='avans');show('#w-fisc',t==='racun'||t==='avans');show('#w-pm',t!=='otpremnica');show('#w-lead',t==='ponuda'||t==='predracun');show('#w-paid',t==='predracun'||t==='racun');show('#w-paidd',t==='predracun'||t==='racun');show('#w-apd',t==='avans');show('#w-ref',t!=='ponuda');show('#w-val',t==='ponuda');show('#w-links',t==='racun');
-  document.querySelectorAll('.pc').forEach(e=>e.hidden=!(T.money&&t!=='avans'));
-  $('#itemsTitle').textContent=t==='avans'?'Predmet avansa (bez cena)':'Stavke';
+  document.querySelectorAll('.pc').forEach(e=>e.hidden=!T.money);
+  $('#itemsTitle').textContent=t==='avans'?'Predmet avansa':'Stavke';
   const conv={ponuda:['predracun','racun','otpremnica'],predracun:['avans','racun','otpremnica'],avans:['racun'],racun:['otpremnica'],otpremnica:['racun']}[t];
   $('#convert').innerHTML='<option value="">Napravi iz ovoga…</option>'+conv.map(k=>`<option value="${k}">${TYPES[k].label}</option>`).join('');
   $('#del').hidden=!cur.id;
@@ -683,7 +722,7 @@ function priceCell(it){const c=it.pc||cur.currency,shown=it.pc?(it.pin??''):(it.
   const cv=other?(String(it.pin??'').trim()===''?'':(k?'= '+fmt(nz(it.p),cur.currency==='EUR'?'€':'din'):'Upišite kurs € gore')):'';
   return `<div class="pw"><input data-f="p" value="${esc(shown)}" inputmode="decimal" aria-label="Cena" placeholder="0"><button type="button" class="pcur" data-pcur aria-label="Valuta cene: ${c==='EUR'?'evro':'dinar'} – dodirni za promenu" title="Dodirni: € ili din">${curSym(c)}</button></div><small class="cv${other&&!k?' bad':''}">${cv}</small>`}
 function renderItems(){
-  const t=cur.type,money=TYPES[t].money&&t!=='avans';
+  const t=cur.type,money=TYPES[t].money;
   $('#itemsBody').innerHTML=cur.items.map((it,i)=>`<tr data-i="${i}">
     <td class="o"><span class="inum">Stavka ${i+1}</span><textarea data-f="d" rows="2" placeholder="Opis – kucajte: 80x80, cortez, alzir 170… ili svoj opis (Enter = novi red)">${esc(it.d)}</textarea><div class="opts">${optChips(it)}<button type="button" class="lnk" data-opt>${Object.values(it.opt||{}).some(Boolean)?'Izmeni boje i detalje':'+ Boje i detalji'}</button></div></td>
     <td class="q" data-l="Kol."><input data-f="q" value="${esc(it.q)}" inputmode="decimal" aria-label="Količina"></td>
@@ -692,7 +731,7 @@ function renderItems(){
     <td class="d" data-l="Pop. %"><input data-f="disc" value="${esc(it.disc)}" inputmode="decimal" aria-label="Popust %"></td>
     <td class="t num" data-l="Iznos" data-tot>${fmt(nz(it.q)*nz(it.p)*(1-nz(it.disc)/100))}</td>`:''}
     <td class="x"><button class="iconb" data-rm aria-label="Ukloni stavku">×</button></td></tr>`).join('');
-  $('#eurHint').textContent=money?`Pored svake cene izaberite € ili din${nz(cur.kurs)?` – preračunava se u ${curSym(cur.currency)} po kursu ${numS(nz(cur.kurs))}`:''}.`:'';
+  $('#eurHint').textContent=(t==='avans'?'Cene nisu obavezne – ako ih upišete, na avansu piše ukupna cena i koliko ostaje za uplatu. ':'')+(money?`Pored svake cene izaberite € ili din${nz(cur.kurs)?` – preračunava se u ${curSym(cur.currency)} po kursu ${numS(nz(cur.kurs))}`:''}.`:'');
   fitDesc();
 }
 function renderLinks(){
@@ -704,7 +743,9 @@ function refresh(){
   const c=calc(cur),cu=cur.currency;
   const L=(a,b,cls='')=>`<span class="${cls}">${a}</span><b class="${cls}">${b}</b>`;
   let h='';
-  if(cur.type==='avans')h=L('Osnovica',fmt(c.aBase,cu))+(vatOn(cur)?L('PDV '+c.rate+'%',fmt(c.aVat,cu)):'')+`<div class="big" style="display:contents">${L('Avans ukupno',fmt(c.aGross,cu))}</div>`;
+  if(cur.type==='avans'){if(c.total>0)h=L('Ukupna cena',fmt(c.total,cu))+(c.prevG?L('Raniji avansi','−'+fmt(c.prevG,cu)):'');
+    h+=L('Osnovica',fmt(c.aBase,cu))+(vatOn(cur)?L('PDV '+c.rate+'%',fmt(c.aVat,cu)):'')+`<div class="big" style="display:contents">${L('Avans ukupno',fmt(c.aGross,cu))}</div>`;
+    if(c.aRest!=null)h+=L('Ostaje za uplatu',fmt(c.aRest,cu))}
   else if(TYPES[cur.type].money){
     h=L(vatOn(cur)?'Bez PDV-a':'Ukupno',fmt(c.base,cu))+(vatOn(cur)?L('PDV '+c.rate+'%',fmt(c.vat,cu)):'')+`<div class="big" style="display:contents">${L('Ukupno',fmt(c.total,cu))}</div>`;
     if(c.avans)h+=L('Avans',fmt(c.avans,cu))+L('Ostatak',fmt(c.rest,cu));
@@ -875,7 +916,7 @@ async function pdfToDrive(){
 /* ---------- kupci ---------- */
 function renderClients(){
   $('#clientList').innerHTML=CLIENTS.map(c=>`<option value="${esc(c.name)}">${esc([c.address,c.city].filter(Boolean).join(', '))}</option>`).join('');
-  $('#clientsBody').innerHTML=CLIENTS.slice().sort((a,b)=>a.name.localeCompare(b.name,'sr')).map(c=>`<tr><td><b>${esc(c.name)}</b>${c.contact?`<br><small>${esc(c.contact)}</small>`:''}</td><td>${c.kind==='pra'?'Pravno lice':'Fizičko lice'}</td><td>${esc([c.address,c.city].filter(Boolean).join(', '))}</td><td class="num">${esc([c.pib,c.mb].filter(Boolean).join(' / '))}</td><td>${esc(c.phone)}</td><td class="num">${DOCS.filter(d=>d.client?.name===c.name).length}</td><td><div class="acts">${c.driveFolder?`<a class="btn" href="${folderUrl(c.driveFolder)}" target="_blank" rel="noopener">Folder</a>`:''}<button class="ghost" data-newfor="${c.id}">Novi predračun</button><button class="ghost danger" data-delc="${c.id}">Obriši</button></div></td></tr>`).join('');
+  $('#clientsBody').innerHTML=CLIENTS.slice().sort((a,b)=>a.name.localeCompare(b.name,'sr')).map(c=>`<tr><td><b>${esc(c.name)}</b>${c.contact?`<br><small>${esc(c.contact)}</small>`:''}</td><td>${c.kind==='pra'?'Pravno lice':'Fizičko lice'}</td><td>${esc([c.address,c.city].filter(Boolean).join(', '))}</td><td class="num">${esc([c.pib,c.mb].filter(Boolean).join(' / '))}</td><td>${esc(fmtTel(c.phone))}</td><td class="num">${DOCS.filter(d=>d.client?.name===c.name).length}</td><td><div class="acts">${c.driveFolder?`<a class="btn" href="${folderUrl(c.driveFolder)}" target="_blank" rel="noopener">Folder</a>`:''}<button class="ghost" data-newfor="${c.id}">Novi predračun</button><button class="ghost danger" data-delc="${c.id}">Obriši</button></div></td></tr>`).join('');
   $('#clientsEmpty').hidden=CLIENTS.length>0;
 }
 async function saveClient(){
@@ -939,6 +980,8 @@ F.forEach(k=>{const el=$('#f-'+k);if(!el)return;el.addEventListener('input',()=>
 CF.forEach(k=>{const el=$('#c-'+k);el.addEventListener('input',()=>{cur.client=cur.client||{};cur.client[k]=el.value;
   if(k==='name'){const m=CLIENTS.find(c=>c.name===el.value);if(m){Object.assign(cur.client,m);delete cur.client.id;CF.forEach(f=>$('#c-'+f).value=cur.client[f]??'')}}
   $('#w-pib').hidden=$('#w-mb').hidden=false;markDirty();refresh()})});
+/* telefon se sredi kad se izađe iz polja (razmaci kao 064 123 4567) */
+$('#c-phone').addEventListener('change',e=>{const v=fmtTel(e.target.value);if(v&&v!==e.target.value){e.target.value=v;cur.client=cur.client||{};cur.client.phone=v;markDirty();refresh()}});
 $('#itemsBody').addEventListener('input',e=>{const tr=e.target.closest('tr');const f=e.target.dataset.f;if(!tr||!f)return;const it=cur.items[+tr.dataset.i];
   if(f==='p'&&it.pc){it.pin=e.target.value;syncP(it)}else it[f]=e.target.value;
   if(f==='d')growTa(e.target);markDirty();refresh()});
@@ -955,7 +998,7 @@ $('#linksBox').addEventListener('change',e=>{const id=e.target.dataset.av;if(!id
 $('#copyMsg').onclick=async()=>{const c=calc(cur),T=TYPES[cur.type],cu=cur.currency;
   const pa=cur.issuer==='privatno'?((S.privAcc||[])[+cur.privIdx||0]||{}):null;
   let t=`Poštovani,\nu prilogu je ${T.label.toLowerCase()} br. ${cur.num}`;
-  if(T.money){if(cur.type==='predracun'&&c.avans)t+=`.\nUkupno: ${fmt(c.total,cu)}, avans ${String(nz(cur.avansPct)).replace('.',',')}%: ${fmt(c.avans,cu)}.`;else t+=`.\nIznos za uplatu: ${fmt(cur.type==='avans'?c.aGross:c.pay,cu)}.`;
+  if(T.money){if(cur.type==='predracun'&&c.avans)t+=`.\nUkupno: ${fmt(c.total,cu)}, avans ${String(nz(cur.avansPct)).replace('.',',')}%: ${fmt(c.avans,cu)}.`;else if(cur.type==='avans')t+=`.\nPrimljen avans: ${fmt(c.aGross,cu)}.`+(c.aRest!=null?`\nUkupna cena: ${fmt(c.total,cu)}, ostaje za uplatu: ${fmt(c.aRest,cu)}.`:'');else t+=`.\nIznos za uplatu: ${fmt(c.pay,cu)}.`;
     const acc=cur.issuer==='privatno'?((S.privAcc||[])[+cur.privIdx||0]||{}).account:S.seller.account;if(acc&&cur.payMethod!=='kes'&&cur.type!=='ponuda'&&cur.type!=='avans')t+=`\nUplata na račun ${acc}${pa?' ('+pa.name+')':''}, poziv na broj ${cur.num}.`}
   else t+='.';
   if(cur.leadTime&&(cur.type==='ponuda'||cur.type==='predracun'))t+=`\nRok izrade: ${cur.leadTime}.`;

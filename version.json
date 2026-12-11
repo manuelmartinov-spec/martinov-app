@@ -1,7 +1,12 @@
 {
- "v": "1.8.4",
- "date": "20.11.2026.",
+ "v": "1.8.5",
+ "date": "11.12.2026.",
  "log": [
+  {
+   "v": "1.8.5",
+   "date": "11.12.2026.",
+   "t": "Fakture: kod kupca se vidi PIB čim je upisan (i za fizička lica), ispred mejla piše „E-mail:“, a telefon je uvek lepo razmaknut (064 123 4567, +381 64 123 4567) bez obzira kako je upisan. Avansni račun: stavke mogu da imaju cenu (nije obavezno) – tada na avansu piše ukupna cena, raniji avansi za isti predračun, ovaj avans i koliko ostaje za uplatu."
+  },
   {
    "v": "1.8.4",
    "date": "20.11.2026.",
