@@ -1,10 +1,11 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="sr-Latn"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Martinov Fakture</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script src="lib/html2canvas.min.js"></script>
 <script src="lib/jspdf.umd.min.js"></script>
+<script src="lib/pravopis.js"></script>
 <style>
 /* Layout: radni sto — gore traka sa karticama, levo forma, desno živ A4 pregled dokumenta */
 :root{
@@ -120,6 +121,15 @@ input.xp{position:absolute;z-index:8;box-shadow:0 8px 26px rgba(0,0,0,.18);backg
 .opts{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-top:4px}
 .opts .ch{display:inline-flex;align-items:center;gap:4px;font-size:11px;background:var(--gold-soft);border-radius:99px;padding:2px 8px 2px 3px}
 .opts .ch i{width:14px;height:14px;border-radius:50%;background-size:cover;display:inline-block;border:1px solid var(--line)}
+.ck{display:flex;gap:9px;align-items:center;font-size:14px;padding:5px 0;cursor:pointer}
+.ck input{width:18px;height:18px;flex:none;margin:0}
+.qd{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.qd button{font:600 12px var(--f-ui);padding:4px 10px;border-radius:99px;min-height:30px}
+.qd button.on{background:var(--navy);border-color:var(--navy);color:var(--panel)}
+.cdiff{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13.5px;align-items:baseline}
+.cdiff span{color:var(--muted);font-size:12px}
+.cdiff s{color:var(--bad);text-decoration-thickness:1px}
+.cdiff b{color:var(--ok)}
 .lnk{border:0;background:none;color:var(--gold);font-weight:600;font-size:12px;padding:2px 0;cursor:pointer}
 .modal{position:fixed;inset:0;z-index:80;background:rgba(20,24,30,.45);display:flex;align-items:flex-start;justify-content:center;padding:max(20px,env(safe-area-inset-top,0px)) 12px 20px;overflow:auto}
 .mbox{background:var(--panel);border-radius:14px;width:100%;max-width:820px;box-shadow:0 20px 60px rgba(0,0,0,.3);display:flex;flex-direction:column}
@@ -185,7 +195,9 @@ a.btn{display:inline-block;text-decoration:none;color:var(--fg)}
 .a4 .tots tr.a td{color:#8C6A3F;font-weight:bold}
 .a4 .pay{margin-top:18px;border:1px solid #E8E2D8;border-radius:8px;padding:10px 13px;line-height:1.6;font-size:11px}
 .a4 .pay b{color:#333F50}
-.a4 .nt{margin-top:14px;font-size:10.5px;color:#55606C;line-height:1.55;white-space:pre-wrap}
+.a4 .nt{margin-top:16px;background:#F7F3EE;border-left:3px solid #B99C71;border-radius:0 8px 8px 0;padding:10px 14px 11px}
+.a4 .nt .k{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#B99C71;font-weight:bold;margin-bottom:4px}
+.a4 .nt .tx{font-size:11.5px;color:#232B36;line-height:1.55;white-space:pre-wrap}
 .a4 .sig{display:flex;justify-content:space-between;margin-top:44px;font-size:10.5px;color:#55606C}
 .a4 .sig div{width:200px;border-top:1px solid #9AA3AD;padding-top:5px;text-align:center}
 .a4 .ft{position:absolute;left:52px;right:52px;bottom:26px;border-top:1px solid #E8E2D8;padding-top:7px;display:flex;justify-content:space-between;font-size:9.5px;color:#9AA3AD}
@@ -292,8 +304,8 @@ html.emb header.top:not(:has(nav)){display:none}
             <label class="f" id="w-pw">Primalac uplate<select id="f-privIdx"></select><small class="cv bad" id="pwHint" hidden>Podaci se još učitavaju ili nema imena – <a href="#" id="pwSet">Podešavanja → Privatno</a></small></label>
             <label class="f">Broj<input id="f-num"></label>
             <label class="f">Datum<input id="f-date" type="date"></label>
-            <label class="f" id="w-dd">Datum prometa<input id="f-deliveryDate" type="date"></label>
-            <label class="f" id="w-due">Rok plaćanja (prazno = ne prikazuje se)<input id="f-dueDate" type="date"></label>
+            <label class="f" id="w-dd" title="Dan kada je roba isporučena ili montirana (usluga završena) – ne mora biti isti kao datum računa.">Datum prometa (dan isporuke / montaže)<input id="f-deliveryDate" type="date"></label>
+            <label class="f" id="w-due">Rok plaćanja (prazno = ne prikazuje se)<input id="f-dueDate" type="date"><span class="qd" data-qd="dueDate"><button type="button" data-n="8">8 dana</button><button type="button" data-n="15">15 dana</button><button type="button" data-n="30">30 dana</button><button type="button" data-n="">bez roka</button></span></label>
             <label class="f">Mesto izdavanja<input id="f-place"></label>
             <label class="f">Valuta<select id="f-currency"><option>RSD</option><option>EUR</option></select></label>
             <label class="f">Kurs € (za preračun)<input id="f-kurs" inputmode="decimal"></label>
@@ -334,7 +346,7 @@ html.emb header.top:not(:has(nav)){display:none}
             <label class="f" id="w-aa">Primljen avans (sa PDV)<input id="f-avansAmount" inputmode="decimal"></label>
             <label class="f" id="w-apd">Datum uplate avansa<input id="f-avansDate" type="date"></label>
             <label class="f" id="w-ref">Po predračunu / ponudi br.<input id="f-ref"></label>
-            <label class="f" id="w-val">Ponuda važi do<input id="f-validUntil" type="date"></label>
+            <label class="f" id="w-val">Ponuda važi do (ili upišite datum)<input id="f-validUntil" type="date"><span class="qd" data-qd="validUntil"><button type="button" data-n="7">7 dana</button><button type="button" data-n="15">15 dana</button><button type="button" data-n="30">30 dana</button></span></label>
           </div>
           <div id="w-links" style="margin-top:12px" hidden>
             <div class="msg" style="margin-bottom:6px">Avansni računi koji se odbijaju od ovog računa:</div>
@@ -371,6 +383,12 @@ html.emb header.top:not(:has(nav)){display:none}
     </div>
   </section>
 
+  <div class="modal" id="cliModal" hidden><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="cliT" style="max-width:540px">
+    <header><div><b id="cliT">Promeniti podatke kupca?</b><small id="cliFor"></small></div></header>
+    <div class="msec"><div class="cdiff" id="cliDiff"></div>
+      <p class="msg" style="margin-top:10px">Menja se kupac u listi i ono što se ubuduće ponudi kad ga izaberete. Već izdati dokumenti ostaju kako su izdati.</p></div>
+    <footer><button type="button" class="ghost" id="cliNo">Odustani</button><button type="button" class="ghost" id="cliNew" hidden>Sačuvaj kao novog kupca</button><button type="button" class="pri" id="cliYes">Da, zameni</button></footer>
+  </div></div>
   <div class="modal" id="optModal" hidden><div class="mbox" role="dialog" aria-label="Boje i detalji">
     <header><div><b>Boje i detalji</b><small id="optFor"></small></div><button type="button" class="ghost" id="optClose">Gotovo</button></header>
     <div id="optBody"></div>
@@ -429,6 +447,12 @@ html.emb header.top:not(:has(nav)){display:none}
         <label class="f">Ponuda / predračun<textarea id="s-noteOffer" rows="4"></textarea></label>
         <label class="f">Račun / avansni račun<textarea id="s-noteInvoice" rows="3"></textarea></label>
       </div></div>
+      <div class="card"><h3>Pravopis (srpski i engleski)</h3>
+        <label class="ck"><input type="checkbox" id="pv-on"> Proveravaj reči u stavkama i napomenama</label>
+        <label class="ck"><input type="checkbox" id="pv-auto"> Kvačice same dok kucam (covek → čovek, moze → može)</label>
+        <p class="msg" style="margin:6px 0 10px">Ispod polja se pokaže šta treba proveriti; dodirom se ispravi. Kvačice koje stavi sama možete vratiti sa „vrati“ ili Ctrl+Z. Ova dva izbora važe za ovaj uređaj.</p>
+        <label class="f">Moje reči (jedna u redu – nikad se ne podvlače)<textarea id="pv-words" rows="4" data-no-pv placeholder="npr. cortez&#10;alzir"></textarea></label>
+        <div class="row" style="margin-top:8px"><button type="button" id="pv-save">Sačuvaj moje reči</button><span class="msg" id="pv-msg"></span></div></div>
       <div class="row"><button class="pri" id="saveSettings">Sačuvaj podešavanja</button><span class="msg" id="setMsg"></span></div>
     </div>
   </section>
@@ -631,7 +655,7 @@ function renderDoc(d){
   <table class="it">${rows}</table>
   ${money?`<div class="tots"><div class="lft">${left}</div><table>${tot}</table></div>`:''}
   ${pay}
-  ${d.note?`<div class="nt">${esc(d.note)}</div>`:''}
+  ${String(d.note||'').trim()?`<div class="nt"><div class="k">Napomena</div><div class="tx">${esc(String(d.note).trim())}</div></div>`:''}
   ${sig}
   ${d.type!=='otpremnica'&&d.type!=='avans'?`<div class="war">${!priv?'<div class="thanks">Hvala što poslujete sa nama!</div>':''}${S.warranty?`<p>${esc(S.warranty)}</p>`:''}</div>`:''}
   <div class="ft"><span>${esc(s.name)}${s.web?' · '+esc(s.web):''}</span><span>${T.label} ${esc(d.num)}${d.rev?' · v'+d.rev:''}</span></div>`;
@@ -677,6 +701,7 @@ function openDoc(d){
   F.forEach(k=>{const el=$('#f-'+k);if(el)el.value=cur[k]??''});
   $('#f-type').value=cur.type;
   CF.forEach(k=>{$('#c-'+k).value=cur.client?.[k]??(k==='kind'?'fiz':'')});
+  {const nm=String(cur.client?.name||'').trim().toLowerCase();CID=nm?((CLIENTS.find(x=>String(x.name||'').toLowerCase()===nm)||{}).id||null):null}
   const t=cur.type;
   const show=(id,on)=>{$(id).hidden=!on};
   show('#w-dd',t==='racun'||t==='otpremnica');show('#w-due',t==='predracun'||t==='racun');
@@ -731,6 +756,7 @@ function renderItems(){
     <td class="d" data-l="Pop. %"><input data-f="disc" value="${esc(it.disc)}" inputmode="decimal" aria-label="Popust %"></td>
     <td class="t num" data-l="Iznos" data-tot>${fmt(nz(it.q)*nz(it.p)*(1-nz(it.disc)/100))}</td>`:''}
     <td class="x"><button class="iconb" data-rm aria-label="Ukloni stavku">×</button></td></tr>`).join('');
+  if(window.Pravopis)Pravopis.scan();
   $('#eurHint').textContent=(t==='avans'?'Cene nisu obavezne – ako ih upišete, na avansu piše ukupna cena i koliko ostaje za uplatu. ':'')+(money?`Pored svake cene izaberite € ili din${nz(cur.kurs)?` – preračunava se u ${curSym(cur.currency)} po kursu ${numS(nz(cur.kurs))}`:''}.`:'');
   fitDesc();
 }
@@ -756,8 +782,13 @@ function refresh(){
   document.querySelectorAll('#itemsBody tr').forEach(tr=>{const it=cur.items[+tr.dataset.i],td=tr.querySelector('[data-tot]');if(td&&it)td.textContent=fmt(nz(it.q)*nz(it.p)*(1-nz(it.disc)/100));
     const cv=tr.querySelector('.cv');if(cv&&it){const k=nz(cur.kurs),o=it.pc&&it.pc!==cur.currency;cv.textContent=o&&String(it.pin??'').trim()!==''?(k?'= '+fmt(nz(it.p),curSym(cur.currency)):'Upišite kurs € gore'):'';cv.classList.toggle('bad',!!(o&&!k))}});
   $('#doc').innerHTML=renderDoc(viewSnap||cur);
-  fitPreview();
+  qdSync();fitPreview();
 }
+/* brzi izbor: ponuda važi 7/15/30 dana, rok plaćanja 8/15/30 dana ili bez roka (računa se od datuma dokumenta) */
+function qdSync(){if(!cur)return;document.querySelectorAll('.qd').forEach(q=>{const k=q.dataset.qd,v=cur[k]||'';
+  q.querySelectorAll('button').forEach(b=>{const n=b.dataset.n;b.classList.toggle('on',n===''?!v:!!v&&v===addDays(cur.date||today(),+n))})})}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.qd button');if(!b||!cur)return;e.preventDefault();
+  const k=b.closest('.qd').dataset.qd,n=b.dataset.n;cur[k]=n===''?'':addDays(cur.date||today(),+n);$('#f-'+k).value=cur[k];markDirty();refresh()});
 function growTa(t){t.style.height='auto';t.style.height=Math.min(Math.max(t.scrollHeight+2,58),320)+'px'}
 function fitDesc(){document.querySelectorAll('#itemsBody textarea[data-f="d"]').forEach(growTa)}
 function fitPreview(){const w=$('#pvw').clientWidth-28,s=Math.min(1,w/794);$('#scale').style.transform=`scale(${s})`;$('#scale').style.width=794*s+'px';$('#scale').style.height=$('#doc').offsetHeight*s+'px'}
@@ -919,10 +950,38 @@ function renderClients(){
   $('#clientsBody').innerHTML=CLIENTS.slice().sort((a,b)=>a.name.localeCompare(b.name,'sr')).map(c=>`<tr><td><b>${esc(c.name)}</b>${c.contact?`<br><small>${esc(c.contact)}</small>`:''}</td><td>${c.kind==='pra'?'Pravno lice':'Fizičko lice'}</td><td>${esc([c.address,c.city].filter(Boolean).join(', '))}</td><td class="num">${esc([c.pib,c.mb].filter(Boolean).join(' / '))}</td><td>${esc(fmtTel(c.phone))}</td><td class="num">${DOCS.filter(d=>d.client?.name===c.name).length}</td><td><div class="acts">${c.driveFolder?`<a class="btn" href="${folderUrl(c.driveFolder)}" target="_blank" rel="noopener">Folder</a>`:''}<button class="ghost" data-newfor="${c.id}">Novi predračun</button><button class="ghost danger" data-delc="${c.id}">Obriši</button></div></td></tr>`).join('');
   $('#clientsEmpty').hidden=CLIENTS.length>0;
 }
+/* kupac iz liste koji je otvoren u ovom dokumentu (da ispravka imena ili PIB-a promeni baš njega, a ne napravi novog) */
+let CID=null;
+const CLBL={name:'Naziv / ime',contact:'Kontakt osoba',kind:'Vrsta kupca',address:'Adresa',city:'Mesto',pib:'PIB',mb:'Matični broj',phone:'Telefon',email:'E-mail'};
+const cv_=(k,v)=>{v=String(v??'').trim();if(k==='phone')return fmtTel(v);return k==='kind'?(v==='pra'?'Pravno lice / preduzetnik':'Fizičko lice'):v};
+function askClient(ex,c,diffs){return new Promise(res=>{const m=$('#cliModal');
+  $('#cliFor').textContent=ex.name;
+  $('#cliDiff').innerHTML=diffs.map(k=>`<span>${CLBL[k]}</span><div>${cv_(k,ex[k])?`<s>${esc(cv_(k,ex[k]))}</s> → `:''}<b>${esc(cv_(k,c[k]))||'<i>(prazno)</i>'}</b></div>`).join('');
+  $('#cliNew').hidden=!diffs.includes('name');
+  const done=v=>{m.hidden=true;document.body.style.overflow='';$('#cliYes').onclick=$('#cliNo').onclick=$('#cliNew').onclick=null;m.onclick=null;res(v)};
+  $('#cliYes').onclick=()=>done('yes');$('#cliNo').onclick=()=>done('no');$('#cliNew').onclick=()=>done('new');
+  m.onclick=e=>{if(e.target===m)done('no')};
+  m.hidden=false;document.body.style.overflow='hidden';setTimeout(()=>$('#cliYes').focus(),30)})}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cliModal').hidden)$('#cliNo').click()});
 async function saveClient(){
-  if(!db)return;const c={...cur.client};if(!c.name){msg('#clientMsg','Upišite ime.','bad');return}
-  const ex=CLIENTS.find(x=>x.name.toLowerCase()===c.name.toLowerCase());const id=ex?.id||('c'+Date.now().toString(36));
-  try{await db.collection('clients').doc(id).set({...(ex||{}),...c,id});msg('#clientMsg',ex?'Kupac ažuriran.':'Kupac sačuvan.','ok')}catch(e){msg('#clientMsg','Nije sačuvano.','bad');return}
+  if(!db)return;const c={...cur.client};delete c.id;CF.forEach(k=>{if(typeof c[k]==='string')c[k]=c[k].trim()});
+  if(!c.name){msg('#clientMsg','Upišite ime.','bad');return}
+  if(c.phone)c.phone=fmtTel(c.phone);
+  const byName=CLIENTS.find(x=>x.name.toLowerCase()===c.name.toLowerCase());
+  let ex=(CID&&CLIENTS.find(x=>x.id===CID))||byName||null;
+  if(ex&&byName&&byName.id!==ex.id)ex=byName;           /* ime je već drugi kupac iz liste */
+  let note='';
+  if(ex){const diffs=CF.filter(k=>cv_(k,ex[k])!==cv_(k,c[k]));
+    if(!diffs.length){msg('#clientMsg','Kupac je već sačuvan sa ovim podacima – ništa nije promenjeno.','ok')}
+    else{const a=await askClient(ex,c,diffs);
+      if(a==='no'){msg('#clientMsg','Nije promenjeno.','');return}
+      if(a==='new')ex=null;
+      else note=diffs.map(k=>CLBL[k]+': '+(cv_(k,c[k])||'(prazno)')).join(' · ')}}
+  const id=ex?.id||('c'+Date.now().toString(36));
+  if(!ex||note){try{const rec={...(ex||{}),...c,id};await db.collection('clients').doc(id).set(rec);CID=id;
+      const ix=CLIENTS.findIndex(x=>x.id===id);if(ix>=0)CLIENTS[ix]=rec;else CLIENTS.push(rec);
+      msg('#clientMsg',ex?'Kupac zamenjen ✓ '+note:'Kupac sačuvan ✓','ok')}catch(e){msg('#clientMsg','Nije sačuvano.','bad');return}}
+  else CID=ex.id;
   if(!MCP)return;
   try{msg('#clientMsg','Kupac sačuvan · pravim folder na Drive-u…','');const fid=await clientFolder(c);
     $('#clientMsg').innerHTML=`Kupac sačuvan · folder na Drive-u: <a href="${folderUrl(fid)}" target="_blank" rel="noopener">Otvori</a>`;$('#clientMsg').className='msg ok'}
@@ -931,7 +990,8 @@ async function saveClient(){
 
 /* ---------- podešavanja ---------- */
 const SK=['vatPayer','vatRate','kurs','currency','avansPct','dueDays','noteOffer','noteInvoice','warranty'];
-function fillSettings(){
+function fillPv(){if(!window.Pravopis)return;$('#pv-on').checked=Pravopis.opt.on;$('#pv-auto').checked=Pravopis.opt.auto;$('#pv-words').value=Pravopis.user().words.join('\n')}
+function fillSettings(){fillPv();
   Object.keys(DEF_SET.seller).forEach(k=>{$('#s-'+k).value=S.seller[k]??''});
   Object.keys(DEF_SET.priv).forEach(k=>{$('#p-'+k).value=S.priv?.[k]??''});
   $('#privAccBox').innerHTML=[0,1,2,3].map(i=>{const a=(S.privAcc||[])[i]||{};return `<label class="f">Ime ${i+1}<input id="pa-n${i}" value="${esc(a.name)}"></label><label class="f">Račun ${i+1}<input id="pa-a${i}" value="${esc(a.account)}"></label>`}).join('');
@@ -978,7 +1038,7 @@ $('#listBody').addEventListener('change',async e=>{const sel=e.target.closest('[
 $('#listBody').addEventListener('keydown',e=>{if(e.key==='Enter'){const tr=e.target.closest('tr[data-id]');if(tr)tr.click()}});
 F.forEach(k=>{const el=$('#f-'+k);if(!el)return;el.addEventListener('input',()=>{const old=cur[k];cur[k]=el.value;if(k==='currency'&&old!==cur[k])docCurChanged(old);if(k==='kurs')cur.items.forEach(it=>syncP(it));if(k==='fiscalNo'&&el.value&&(cur.status==='nacrt'||cur.status==='poslato'||cur.status==='izdato')){cur.status='otkucano';$('#f-status').value='otkucano'}if(k==='issuer'&&(!cur.id||String(cur.num||'').startsWith('P-')!==(cur.issuer==='privatno'))){cur.seq=nextSeq(cur.type,cur.year,cur.issuer);cur.num=numStr(cur.seq,cur.year,cur.issuer);$('#f-num').value=cur.num;$('#edNo').textContent=cur.num+(cur.id?'':' (novi)')}if(k==='issuer'){$('#legal').innerHTML=legalNote(cur.type);fillPrivSel();$('#w-pw').hidden=cur.issuer!=='privatno'}if(k==='currency'||k==='kurs')renderItems();markDirty();refresh()})});
 CF.forEach(k=>{const el=$('#c-'+k);el.addEventListener('input',()=>{cur.client=cur.client||{};cur.client[k]=el.value;
-  if(k==='name'){const m=CLIENTS.find(c=>c.name===el.value);if(m){Object.assign(cur.client,m);delete cur.client.id;CF.forEach(f=>$('#c-'+f).value=cur.client[f]??'')}}
+  if(k==='name'){const m=CLIENTS.find(c=>c.name===el.value);if(m){CID=m.id;Object.assign(cur.client,m);delete cur.client.id;CF.forEach(f=>$('#c-'+f).value=cur.client[f]??'')}}
   $('#w-pib').hidden=$('#w-mb').hidden=false;markDirty();refresh()})});
 /* telefon se sredi kad se izađe iz polja (razmaci kao 064 123 4567) */
 $('#c-phone').addEventListener('change',e=>{const v=fmtTel(e.target.value);if(v&&v!==e.target.value){e.target.value=v;cur.client=cur.client||{};cur.client.phone=v;markDirty();refresh()}});
@@ -1135,6 +1195,11 @@ function renderMoney(){
   $('#mEmpty').hidden=F.length>0}
 $('#mYear').addEventListener('change',renderMoney);$('#mMonth').addEventListener('change',renderMoney);
 $('#mList').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(tr){const d=DOCS.find(x=>x.id===tr.dataset.id);if(d)openDoc(d)}});
+if(window.Pravopis){
+  $('#pv-on').onchange=e=>{Pravopis.setOpt('on',e.target.checked);msg('#pv-msg',e.target.checked?'Provera uključena.':'Provera isključena.','ok')};
+  $('#pv-auto').onchange=e=>{Pravopis.setOpt('auto',e.target.checked);msg('#pv-msg',e.target.checked?'Kvačice se stavljaju same.':'Kvačice samo kao predlog ispod polja.','ok')};
+  $('#pv-save').onclick=()=>{Pravopis.setWords($('#pv-words').value.split(/[\n,;]+/));fillPv();msg('#pv-msg','Sačuvano ('+Pravopis.user().words.length+' reči).','ok')};
+}
 $('#pdf').onclick=makePdf;$('#gdrive').onclick=pdfToDrive;$('#saveClient').onclick=saveClient;$('#saveSettings').onclick=saveSettings;
 $('#dup').onclick=()=>{const c=JSON.parse(JSON.stringify(cur));const n=blank(cur.type);Object.assign(n,{client:c.client,items:c.items,extraDisc:c.extraDisc,shipping:c.shipping,note:c.note,currency:c.currency,kurs:c.kurs,avansPct:c.avansPct});cur=null;openDoc(n);markDirty()};
 $('#convert').addEventListener('change',async e=>{const t=e.target.value;e.target.value='';if(!t)return;
@@ -1156,19 +1221,24 @@ async function lateDef(){const P=window.__PRIV||{};let get=null;try{get=window.p
   if(!get||(P.DEF_SET&&P.CAT&&P.CAT.length))return;
   for(let i=0;i<4;i++){
     try{if(!(window.__PRIV&&window.__PRIV.DEF_SET)){const d=await get('fakture_def');if(d&&d.seller){(window.__PRIV=window.__PRIV||{}).DEF_SET=d;DEF_SET=d;S=mkS();if(cur){fillPrivSel();refresh()}if(view==='settings')fillSettings()}}}catch(e){}
-    try{if(!(window.__PRIV&&window.__PRIV.CAT&&window.__PRIV.CAT.length)){const c=await get('cenovnik');if(Array.isArray(c)&&c.length){(window.__PRIV=window.__PRIV||{}).CAT=c;CAT=c;CATN=CAT.map(c=>norm(c[0]+' '+c[1]).replace(/(\d)\s*x\s*(\d)/g,'$1x$2'))}}}catch(e){}
+    try{if(!(window.__PRIV&&window.__PRIV.CAT&&window.__PRIV.CAT.length)){const c=await get('cenovnik');if(Array.isArray(c)&&c.length){(window.__PRIV=window.__PRIV||{}).CAT=c;CAT=c;CATN=CAT.map(c=>norm(c[0]+' '+c[1]).replace(/(\d)\s*x\s*(\d)/g,'$1x$2'));if(window.Pravopis)Pravopis.learn(CAT.map(c=>c[0]+' '+c[1]),true)}}}catch(e){}
     if(window.__PRIV&&window.__PRIV.DEF_SET&&window.__PRIV.CAT&&window.__PRIV.CAT.length)return;
     await new Promise(r=>setTimeout(r,1000*(i+1)))}
   if(!(window.__PRIV&&window.__PRIV.DEF_SET))toast('Podaci firme (ime, račun, PIB) se nisu učitali – zatvorite i ponovo otvorite Fakture.','bad')}
 (async()=>{
   const w=window.claude;
   (async()=>{try{MCP=w?.use?await w.use('mcp'):null;if(MCP){$('#gdrive').hidden=false;try{const l=await MCP.listTools();FILEARGS=!!l.fileArgs;const sv=(l.servers||[]).find(x=>x.kind!=='artifact'&&/drive/i.test(x.server||''));if(sv)GD=sv.server}catch(_){}}}catch(_){}})();
+  if(window.Pravopis){Pravopis.watch({sel:'textarea',store:{save:d=>db&&db.doc('settings/pravopis').set({...d,at:Date.now()})}});
+    setTimeout(()=>{Pravopis.load().then(()=>{if(CAT.length)Pravopis.learn(CAT.map(c=>c[0]+' '+c[1]),true);Pravopis.scan()}).catch(()=>{})},1500)}
   db=w?.use?await w.use('db'):null;
   if(!db){$('#conn').innerHTML='<b class="off">Bez baze</b> – otvorite u Claude-u da bi se čuvalo';return}
   $('#conn').innerHTML='<b>●</b> Sačuvano u oblaku';
   db.doc('settings/main').onSnapshot(s=>{SETV=s.exists?s.data():null;S=mkS();if(view==='settings')fillSettings();if(view==='edit'&&cur){fillPrivSel();refresh()}},()=>{});
   lateDef();
-  db.collection('docs').onSnapshot(s=>{DOCS=s.docs.map(d=>d.data());if(view==='list')renderList();if(view==='money')renderMoney();if(view==='edit'&&cur){renderLinks();refresh()}},e=>{$('#conn').innerHTML='<b class="off">Veza prekinuta</b> – osvežite stranicu'});
+  if(window.Pravopis)db.doc('settings/pravopis').onSnapshot(s=>{if(s.exists){Pravopis.setUser(s.data());if(view==='settings')fillPv()}},()=>{});
+  let pvN=-1;
+  db.collection('docs').onSnapshot(s=>{DOCS=s.docs.map(d=>d.data());
+    if(window.Pravopis&&DOCS.length!==pvN){pvN=DOCS.length;Pravopis.learn(DOCS.flatMap(d=>[...(d.items||[]).map(i=>i.d),d.note]),false)}if(view==='list')renderList();if(view==='money')renderMoney();if(view==='edit'&&cur){renderLinks();refresh()}},e=>{$('#conn').innerHTML='<b class="off">Veza prekinuta</b> – osvežite stranicu'});
   db.collection('clients').onSnapshot(s=>{CLIENTS=s.docs.map(d=>d.data());renderClients()},()=>{});
 })();
 </script>

@@ -1,0 +1,8 @@
+Rečnici za proveru pravopisa (pravi ih tools/pravopis/napravi.py)
+
+sr.txt – srpski (latinica): hunspell-sr, Goran Rakić i saradnici (paket dictionary-sr-latn 4.0.0, wooorm/dictionaries),
+         licenca po izboru: LGPL 2.1+ / MPL 1.1+ / GPL 2+ / CC BY-SA 3.0 (ovde: CC BY-SA 3.0).
+         Iz rečnika su izbačene reči bez kvačica koje su očigledne greške (npr. covek, mozda) i dodate reči iz radionice.
+en.txt – engleski: SCOWL / en_US hunspell (paket dictionary-en 4.0.0), MIT i BSD licence.
+Učestalost reči (slovo posle TAB-a): hermitdave/FrequencyWords 2018 (OpenSubtitles), CC BY-SA 4.0.
+Ove dve datoteke se dele pod CC BY-SA (isti uslovi), sa navedenim izvorima.

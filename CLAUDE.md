@@ -51,6 +51,17 @@ Claude ne može direktno u bazu. Zato: Claude zaključa paket javnim ključem i 
   Samo predlozi – aplikacija se ne menja bez Manuelovog odobrenja.
 - `meta/<id stavke>` kategorija/beleška/podkategorija koju je Manuel izabrao: `{cat, note, sub}` — ne pregazi.
 
+## Fakture: pravopis, kupac, datumi (od 1.8.6)
+- `lib/pravopis.js` (+ `lib/pravopis/sr.txt`, `en.txt`; izvori u `lib/pravopis/IZVORI.txt`): `Pravopis.watch({sel:'textarea'})` u Fakturama.
+  Reč bez kvačica koja postoji samo sa kvačicama se ispravi sama posle razmaka/znaka (execCommand insertText → Ctrl+Z radi; „vrati“);
+  ispod polja `.pv-bar`: Kvačice / Možda (reč postoji i bez kvačica, npr. vise→više; „sto“ se nikad ne nudi) / Proveri (nepoznata reč + predlozi + „+ u rečnik“).
+  Ne proverava: velika slova (imena), skraćenice do 6 slova (MDF), reči uz brojeve, mejl i sajt. Uči reči iz cenovnika (CAT) i iz ≥2 ranija dokumenta.
+  Moje reči: `settings/pravopis {words, ign, at}` (+ localStorage `mt.pv.user`); uključeno/kvačice same: localStorage `mt.pv.on`, `mt.pv.auto` (po uređaju).
+  Podaci se prave sa `tools/pravopis/napravi.py` (ulazi u docstring-u; spisak PRAVE = reči bez kvačica koje su prave reči; RADIONICA = dodate reči).
+- Kupac: `CID` = kupac iz liste otvoren u dokumentu; „Sačuvaj kupca“ sa izmenom pokaže `#cliModal` (staro → novo) i pita; promena imena nudi i „kao novog“.
+- Brzi datumi `.qd` (ponuda važi 7/15/30 dana, rok plaćanja 8/15/30/bez roka, od datuma dokumenta); `qdSync()` u `refresh()`.
+- Napomena na A4: `.nt` uokvireno sa naslovom „Napomena“.
+
 ## Objava
 Gotov rezultat se kopira ovde BEZ brisanja foldera `prijem/` i `.git` (ne kopirati `.git` iz build foldera).
 

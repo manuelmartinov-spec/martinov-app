@@ -1,7 +1,12 @@
 {
- "v": "1.8.5",
- "date": "11.12.2026.",
+ "v": "1.8.6",
+ "date": "14.12.2026.",
  "log": [
+  {
+   "v": "1.8.6",
+   "date": "14.12.2026.",
+   "t": "Fakture: napomena na dokumentu je u uokvirenom polju sa naslovom „Napomena“. Provera pravopisa (srpski i engleski) u stavkama i napomenama: kvačice se stavljaju same dok kucaš (covek → čovek, moze → može, nocni → noćni; „vrati“ ili Ctrl+Z poništava), a ispod polja piše šta još treba proveriti, sa predlozima i „+ u rečnik“ (Podešavanja → Pravopis). Ponuda važi 7, 15 ili 30 dana jednim dodirom (ili upišeš datum), rok plaćanja 8/15/30 dana ili bez roka. Kad promeniš podatke sačuvanog kupca (npr. PIB), aplikacija pokaže šta se menja (staro → novo) i pita da li da zameni; ako promeniš ime, može i kao novi kupac."
+  },
   {
    "v": "1.8.5",
    "date": "11.12.2026.",
