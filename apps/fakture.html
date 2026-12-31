@@ -625,7 +625,7 @@ function renderDoc(d){
       tot+=R(VO?'UKUPNA CENA SA PDV-om':'UKUPNA CENA',fmt(c.total,cur_),'s');
       c.prev.forEach(a=>{tot+=R(`Ranije uplaćen avans br. ${esc(a.num)} (${dsr(a.date)})`,'−'+fmt(a.gross,cur_))});
     }
-    tot+=R('Primljeni avans – osnovica',fmt(c.aBase,cur_))+(VO?R(`PDV ${c.rate}%`,fmt(c.aVat,cur_)):'')+R(c.total>0?'AVANS (uplaćeno)':'Primljeni avans ukupno',fmt(c.aGross,cur_),'g');
+    tot+=(VO?R('Primljeni avans – osnovica',fmt(c.aBase,cur_))+R(`PDV ${c.rate}%`,fmt(c.aVat,cur_)):'')+R(c.total>0?'AVANS (uplaćeno)':'Primljeni avans ukupno',fmt(c.aGross,cur_),'g');
     if(c.aRest!=null)tot+=R('OSTAJE ZA UPLATU',fmt(c.aRest,cur_),'a');
   }else if(money){
     if(c.lineDisc)tot+=R('Iznos bez popusta',fmt(c.noDisc,cur_))+R('Popust na stavke',fmt(c.lineDisc,cur_));
@@ -644,7 +644,7 @@ function renderDoc(d){
 
   }
   const eur = (cur_==='RSD'&&money&&nz(d.kurs))?`Informativno: ${fmt(c.pay/nz(d.kurs),'€')} po kursu ${String(nz(d.kurs)).replace('.',',')}`:'';
-  const left = `${priv?'Prodavac nije obveznik PDV-a.<br>':(!VO?'Firma nije u sistemu PDV-a.<br>':'')}${money&&d.type!=='otpremnica'?'<b>Slovima:</b> '+slovima(d.type==='racun'?c.pay:(d.type==='avans'?c.aGross:c.total),cur_)+'<br>':''}${eur}`;
+  const left = `${!priv&&!VO?'Firma nije u sistemu PDV-a.<br>':''}${money&&d.type!=='otpremnica'?'<b>Slovima:</b> '+slovima(d.type==='racun'?c.pay:(d.type==='avans'?c.aGross:c.total),cur_)+'<br>':''}${eur}`;
   const pay = (money&&kes&&d.type!=='ponuda')?`<div class="pay">Način plaćanja: <b>gotovina</b>${d.type==='predracun'&&c.avans?` · Avans: <b>${fmt(c.avans,cur_)}</b>`:''}</div>`:(money&&d.type!=='avans'&&d.type!=='ponuda'&&s.account)?`<div class="pay">Uplatu izvršiti na ${priv?'račun':'tekući račun'} <b>${esc(s.account)}</b><br>Primalac: ${esc(priv?s.name:(s.legal||s.name))}, ${esc(s.addr)} · Poziv na broj: <b>${esc(d.num)}</b>${d.type==='predracun'&&c.avans?` · Iznos avansa: <b>${fmt(c.avans,cur_)}</b>`:''}</div>`:'';
   const sig = d.type==='otpremnica'?`<div class="sig"><div>Robu izdao</div><div>Robu primio</div></div>`:(d.type==='racun'||d.type==='avans')?`<div class="sig"><div>Fakturisao</div><div>Primio</div></div>`:'';
   const F_=S.seller;
@@ -770,7 +770,7 @@ function refresh(){
   const L=(a,b,cls='')=>`<span class="${cls}">${a}</span><b class="${cls}">${b}</b>`;
   let h='';
   if(cur.type==='avans'){if(c.total>0)h=L('Ukupna cena',fmt(c.total,cu))+(c.prevG?L('Raniji avansi','−'+fmt(c.prevG,cu)):'');
-    h+=L('Osnovica',fmt(c.aBase,cu))+(vatOn(cur)?L('PDV '+c.rate+'%',fmt(c.aVat,cu)):'')+`<div class="big" style="display:contents">${L('Avans ukupno',fmt(c.aGross,cu))}</div>`;
+    h+=(vatOn(cur)?L('Osnovica',fmt(c.aBase,cu))+L('PDV '+c.rate+'%',fmt(c.aVat,cu)):'')+`<div class="big" style="display:contents">${L('Avans ukupno',fmt(c.aGross,cu))}</div>`;
     if(c.aRest!=null)h+=L('Ostaje za uplatu',fmt(c.aRest,cu))}
   else if(TYPES[cur.type].money){
     h=L(vatOn(cur)?'Bez PDV-a':'Ukupno',fmt(c.base,cu))+(vatOn(cur)?L('PDV '+c.rate+'%',fmt(c.vat,cu)):'')+`<div class="big" style="display:contents">${L('Ukupno',fmt(c.total,cu))}</div>`;
@@ -779,6 +779,11 @@ function refresh(){
     if(cur.type==='racun'&&c.av.length)h+=L('Avansi',('−'+fmt(c.avGross,cu)))+`<div class="big" style="display:contents">${L('Za uplatu',fmt(c.pay,cu))}</div>`;
   }
   $('#totBox').innerHTML=h;
+  /* dokument bez PDV-a (privatno): ni polja za unos ga ne pominju */
+  const vo=vatOn(cur);
+  $('#c-items th.pc').textContent=vo?'Cena bez PDV':'Cena';
+  $('#w-ship').firstChild.textContent=vo?'Dostava (bez PDV)':'Dostava';
+  $('#w-aa').firstChild.textContent=vo?'Primljen avans (sa PDV)':'Primljen avans';
   document.querySelectorAll('#itemsBody tr').forEach(tr=>{const it=cur.items[+tr.dataset.i],td=tr.querySelector('[data-tot]');if(td&&it)td.textContent=fmt(nz(it.q)*nz(it.p)*(1-nz(it.disc)/100));
     const cv=tr.querySelector('.cv');if(cv&&it){const k=nz(cur.kurs),o=it.pc&&it.pc!==cur.currency;cv.textContent=o&&String(it.pin??'').trim()!==''?(k?'= '+fmt(nz(it.p),curSym(cur.currency)):'Upišite kurs € gore'):'';cv.classList.toggle('bad',!!(o&&!k))}});
   $('#doc').innerHTML=renderDoc(viewSnap||cur);
@@ -1036,7 +1041,7 @@ $('#listBody').addEventListener('change',async e=>{const sel=e.target.closest('[
   try{await db.collection('docs').doc(d.id).set(body);Object.assign(d,body);sel.closest('.st').className='st s-'+sel.value;toast(`${TYPES[d.type].label} ${d.num}: ${sel.options[sel.selectedIndex].text}`,'ok')}
   catch(_){sel.value=old;toast('Status nije sačuvan.','bad')}});
 $('#listBody').addEventListener('keydown',e=>{if(e.key==='Enter'){const tr=e.target.closest('tr[data-id]');if(tr)tr.click()}});
-F.forEach(k=>{const el=$('#f-'+k);if(!el)return;el.addEventListener('input',()=>{const old=cur[k];cur[k]=el.value;if(k==='currency'&&old!==cur[k])docCurChanged(old);if(k==='kurs')cur.items.forEach(it=>syncP(it));if(k==='fiscalNo'&&el.value&&(cur.status==='nacrt'||cur.status==='poslato'||cur.status==='izdato')){cur.status='otkucano';$('#f-status').value='otkucano'}if(k==='issuer'&&(!cur.id||String(cur.num||'').startsWith('P-')!==(cur.issuer==='privatno'))){cur.seq=nextSeq(cur.type,cur.year,cur.issuer);cur.num=numStr(cur.seq,cur.year,cur.issuer);$('#f-num').value=cur.num;$('#edNo').textContent=cur.num+(cur.id?'':' (novi)')}if(k==='issuer'){$('#legal').innerHTML=legalNote(cur.type);fillPrivSel();$('#w-pw').hidden=cur.issuer!=='privatno'}if(k==='currency'||k==='kurs')renderItems();markDirty();refresh()})});
+F.forEach(k=>{const el=$('#f-'+k);if(!el)return;el.addEventListener('input',()=>{const old=cur[k];cur[k]=el.value;if(k==='currency'&&old!==cur[k])docCurChanged(old);if(k==='kurs')cur.items.forEach(it=>syncP(it));if(k==='fiscalNo'&&el.value&&(cur.status==='nacrt'||cur.status==='poslato'||cur.status==='izdato')){cur.status='otkucano';$('#f-status').value='otkucano'}if(k==='issuer'&&(!cur.id||String(cur.num||'').startsWith('P-')!==(cur.issuer==='privatno'))){cur.seq=nextSeq(cur.type,cur.year,cur.issuer);cur.num=numStr(cur.seq,cur.year,cur.issuer);$('#f-num').value=cur.num;$('#edNo').textContent=cur.num+(cur.id?'':' (novi)')}if(k==='issuer'){$('#legal').innerHTML=legalNote(cur.type);fillPrivSel();$('#w-pw').hidden=cur.issuer!=='privatno'}if(k==='currency'||k==='kurs'||k==='issuer')renderItems();markDirty();refresh()})});
 CF.forEach(k=>{const el=$('#c-'+k);el.addEventListener('input',()=>{cur.client=cur.client||{};cur.client[k]=el.value;
   if(k==='name'){const m=CLIENTS.find(c=>c.name===el.value);if(m){CID=m.id;Object.assign(cur.client,m);delete cur.client.id;CF.forEach(f=>$('#c-'+f).value=cur.client[f]??'')}}
   $('#w-pib').hidden=$('#w-mb').hidden=false;markDirty();refresh()})});

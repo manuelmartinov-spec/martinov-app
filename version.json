@@ -1,7 +1,12 @@
 {
- "v": "1.8.6",
- "date": "14.12.2026.",
+ "v": "1.8.7",
+ "date": "31.12.2026.",
  "log": [
+  {
+   "v": "1.8.7",
+   "date": "31.12.2026.",
+   "t": "Fakture: dokumenti bez PDV-a (privatno) više nigde ne pominju PDV – nema reda „Primljeni avans – osnovica“ ni rečenice o PDV-u."
+  },
   {
    "v": "1.8.6",
    "date": "14.12.2026.",
