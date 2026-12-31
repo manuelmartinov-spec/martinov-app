@@ -1,0 +1,14 @@
+{
+ "col": [
+  "docs",
+  "clients",
+  "settings"
+ ],
+ "deep": false,
+ "priv": [
+  "fakture_def"
+ ],
+ "files": [],
+ "pub": "-----BEGIN PUBLIC KEY-----\nMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAwb56XzlFr94eCAg9hUB9\nRaOnbvLd2CpwzgzBqjetTTCq565Xd3M0jGbTx2b87h8hYoQRD/q1586D91svIRNe\nIeSjYOo2e4v7fPsBK74aniSecl5dw4vedkbbJ9aq5KoUTFzVzu/VBMhJ73rNPUEK\nQFu5bKKFBbaHFT0TQchoufI4xJQn7PPl9jJBeocyY4wPsh4JurUvYZoQTux9VFca\nnGVPnlXxf36XuF2BtxSRCfaz/Yi6mOIzbB/VPl2/nN+WOgEPmucvOQlPZBM5wW9L\nJBd4m4doNbK0y8k/GnLlWl6PzQ7lhSMLg93wyPpr14esD3LOPYxwGvicZ9Bw5m7u\n7x2XC1opk9Qd2/wH0fkO5dIuRvV12t1Qx/MZqLuCb/iCyqLuosLl4iGCQJ8Nwq6m\nFPINU+BMUype2Iog2bzFMljpLF2vnjN86DpAFpp52V/J4PShrIvrOhMAycpRq/i5\nGQolj/2KVzXOhR9jy/Cy7WZzqHH55c1FhRtCabyfSSm9AgMBAAE=\n-----END PUBLIC KEY-----\n",
+ "at": "2026-12-31T12:50:27.248Z"
+}
